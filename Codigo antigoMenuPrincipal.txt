@@ -1,0 +1,168 @@
+import java.util.Scanner;
+
+public class PierControl {
+
+    private static int totalOrdersCount = 0;
+    private static double totalRevenue = 0.0;
+
+    private static final double MAX_PAYMENT = 100_000_000.0;
+
+    // ---------- Статические геттеры ----------
+
+    public static int getTotalOrdersCount() {
+        return totalOrdersCount;
+    }
+
+    public static double getTotalRevenue() {
+        return totalRevenue;
+    }
+
+    public static void resetStats() {
+        totalOrdersCount = 0;
+        totalRevenue = 0.0;
+    }
+
+    public static void registerPayment(double amount) {
+        if (Double.isNaN(amount) || Double.isInfinite(amount)) {
+            throw new IllegalArgumentException("Сумма оплаты должна быть конечным числом");
+        }
+        if (amount < 0) {
+            throw new IllegalArgumentException("Сумма оплаты не может быть отрицательной: " + amount);
+        }
+        if (amount > MAX_PAYMENT) {
+            throw new IllegalArgumentException(
+                    "Сумма оплаты превышает максимум (" + MAX_PAYMENT + "): " + amount);
+        }
+        totalOrdersCount++;
+        totalRevenue += amount;
+    }
+
+    public static void printGlobalStats() {
+        System.out.println("=========================================");
+        System.out.println("       ГЛОБАЛЬНАЯ СТАТИСТИКА ПРОКАТА      ");
+        System.out.println("=========================================");
+        System.out.printf("Общее число заказов : %d%n", totalOrdersCount);
+        System.out.printf("Суммарная выручка   : %.2f руб.%n", totalRevenue);
+        System.out.println("=========================================");
+    }
+
+    // ---------- Точка входа ----------
+
+    public static void main(String[] args) {
+        try (Scanner scanner = new Scanner(System.in)) {
+            runMainMenu(scanner);
+        }
+    }
+
+    // ---------- Главное меню ----------
+
+    private static void runMainMenu(Scanner scanner) {
+        while (true) {
+            printMenu();
+            String choice = scanner.nextLine().trim();
+
+            switch (choice) {
+                case "1" -> runOrderMode(scanner);
+                case "2" -> printGlobalStats();
+                case "0" -> {
+                    System.out.println("\nВыход. До свидания!");
+                    return;
+                }
+                default -> System.out.println("\n[ОШИБКА] Неверный пункт меню. Попробуйте снова.\n");
+            }
+        }
+    }
+
+    private static void printMenu() {
+        System.out.println();
+        System.out.println("========== ГЛАВНОЕ МЕНЮ ==========");
+        System.out.println("1. Оформить заказ");
+        System.out.println("2. Показать статистику");
+        System.out.println("0. Выход");
+        System.out.println("=================================");
+        System.out.print("Ваш выбор: ");
+    }
+
+    // ---------- Режим оформления заказа ----------
+
+    private static void runOrderMode(Scanner scanner) {
+        System.out.println("\n--- ОФОРМЛЕНИЕ ЗАКАЗА ---");
+        System.out.println("(введите 'отмена' в любой момент для возврата в меню)\n");
+
+        try {
+            System.out.print("Название лодки: ");
+            String name = readLine(scanner);
+            if (name == null) return;
+
+            System.out.print("Базовая стоимость: ");
+            Double baseCost = readDouble(scanner);
+            if (baseCost == null) return;
+
+            System.out.print("Тариф (SINGLE/DOUBLE/FAMILY): ");
+            String tariff = readLine(scanner);
+            if (tariff == null) return;
+
+            Boat boat = new Boat(name, baseCost, tariff);
+
+            System.out.print("Добавить жилет? (д/н): ");
+            String addVest = readLine(scanner);
+            if (addVest == null) return;
+
+            double total;
+            if ("д".equalsIgnoreCase(addVest)) {
+                System.out.print("Название жилета: ");
+                String vestName = readLine(scanner);
+                if (vestName == null) return;
+
+                System.out.print("Стоимость жилета: ");
+                Double vestCost = readDouble(scanner);
+                if (vestCost == null) return;
+
+                LifeVest vest = new LifeVest(vestName, vestCost);
+
+                System.out.print("Размер (S/M/L/XL): ");
+                String size = readLine(scanner);
+                if (size == null) return;
+
+                total = boat.calculateFinalPrice(vest, size);
+            } else {
+                total = boat.calculateFinalPrice();
+            }
+
+            registerPayment(total);
+            System.out.printf("%n>>> Итоговая стоимость заказа: %.2f руб.%n", total);
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            System.out.println("\n[ОШИБКА] " + e.getMessage());
+        }
+    }
+
+    /**
+     * Считывает строку. Если введено 'отмена' — возвращает null.
+     */
+    private static String readLine(Scanner scanner) {
+        String line = scanner.nextLine().trim();
+        if ("отмена".equalsIgnoreCase(line)) {
+            System.out.println("\n[Отменено]");
+            return null;
+        }
+        return line;
+    }
+
+    /**
+     * Считывает число. Если введено 'отмена' — возвращает null.
+     * При некорректном числе — выбрасывает исключение с понятным сообщением.
+     */
+    private static Double readDouble(Scanner scanner) {
+        String line = scanner.nextLine().trim();
+        if ("отмена".equalsIgnoreCase(line)) {
+            System.out.println("\n[Отменено]");
+            return null;
+        }
+        try {
+            return Double.parseDouble(line);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Некорректное число: '" + line + "'");
+        }
+    }
+}
